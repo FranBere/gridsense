@@ -1,0 +1,15 @@
+# Datos privados: NO subir
+firmware/config.py
+config.py
+flows_cred.json
+*.env
+
+# Generados por el equipo o el sistema
+linea_base.json
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# Archivos guía de la plantilla (borrarlos al reemplazarlos)
+*.txt

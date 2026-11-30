@@ -1,0 +1,646 @@
+[
+    {
+        "id": "a1b2c3d4e5f60001",
+        "type": "tab",
+        "label": "GridSense",
+        "disabled": false,
+        "info": "ESP32 -> Mosquitto -> Node-RED -> InfluxDB, línea base y API del dashboard"
+    },
+    {
+        "id": "b0000000000000c1",
+        "type": "comment",
+        "z": "a1b2c3d4e5f60001",
+        "name": "1) Guardar cada lectura del ESP32",
+        "info": "",
+        "x": 190,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "b000000000000001",
+        "type": "mqtt in",
+        "z": "a1b2c3d4e5f60001",
+        "name": "medición",
+        "topic": "gridsense/aire/medicion",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "a1b2c3d4e5f60002",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 130,
+        "y": 80,
+        "wires": [
+            [
+                "b000000000000002"
+            ]
+        ]
+    },
+    {
+        "id": "b000000000000002",
+        "type": "function",
+        "z": "a1b2c3d4e5f60001",
+        "name": "Formatear lectura",
+        "func": "// JSON del ESP32 -> [campos, etiquetas] para InfluxDB\nconst d = msg.payload;\n\n// Campos numéricos (se guardan como valores)\nconst campos = {\n  v: d.v, i: d.i, p: d.p, e: d.e,\n  fp: d.fp, f: d.f,\n  costo: d.c, rele: d.r,\n  media: d.med, umbral_max: d.ux, umbral_min: d.un,\n  consecutivas: d.consecutivas\n};\n// Saca los que no llegaron, para no guardar campos vacíos\nfor (const k of Object.keys(campos)) {\n  if (typeof campos[k] !== \"number\") delete campos[k];\n}\n\n// Etiquetas (sirven para filtrar)\nconst etiquetas = {\n  equipo: \"split1\",\n  estado: String(d.m || \"sin_dato\"),     // Calibrando, Normal, Alto, Bajo\n  alerta: String(d.a ?? 0),\n  fuente: String(d.fuente || \"sin_dato\") // \"sim\" o \"pzem\"\n};\n\nmsg.payload = [campos, etiquetas];\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 80,
+        "wires": [
+            [
+                "b000000000000003",
+                "f8f3fd6cb8626754"
+            ]
+        ]
+    },
+    {
+        "id": "b000000000000003",
+        "type": "influxdb out",
+        "z": "a1b2c3d4e5f60001",
+        "influxdb": "a1b2c3d4e5f60003",
+        "name": "guardar aire",
+        "measurement": "aire",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "gridsense",
+        "bucket": "gridsense",
+        "x": 560,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "b000000000000004",
+        "type": "mqtt in",
+        "z": "a1b2c3d4e5f60001",
+        "name": "evento",
+        "topic": "gridsense/aire/evento",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "a1b2c3d4e5f60002",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 120,
+        "y": 140,
+        "wires": [
+            [
+                "b000000000000005"
+            ]
+        ]
+    },
+    {
+        "id": "b000000000000005",
+        "type": "function",
+        "z": "a1b2c3d4e5f60001",
+        "name": "Formatear evento",
+        "func": "// Eventos: pico de arranque o duración de ciclo\nconst d = msg.payload;\nconst campos = d.tipo === \"arranque\" ? { pico: d.pico } : { ton: d.ton };\nmsg.payload = [campos, { equipo: \"split1\", tipo: d.tipo }];\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 140,
+        "wires": [
+            [
+                "b000000000000006"
+            ]
+        ]
+    },
+    {
+        "id": "b000000000000006",
+        "type": "influxdb out",
+        "z": "a1b2c3d4e5f60001",
+        "influxdb": "a1b2c3d4e5f60003",
+        "name": "guardar evento",
+        "measurement": "evento",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "gridsense",
+        "bucket": "gridsense",
+        "x": 560,
+        "y": 140,
+        "wires": []
+    },
+    {
+        "id": "b000000000000007",
+        "type": "mqtt in",
+        "z": "a1b2c3d4e5f60001",
+        "name": "alerta",
+        "topic": "gridsense/aire/alerta",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "a1b2c3d4e5f60002",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 120,
+        "y": 200,
+        "wires": [
+            [
+                "b000000000000008"
+            ]
+        ]
+    },
+    {
+        "id": "b000000000000008",
+        "type": "debug",
+        "z": "a1b2c3d4e5f60001",
+        "name": "ver alertas",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload.msg",
+        "targetType": "msg",
+        "statusVal": "payload.msg",
+        "statusType": "auto",
+        "x": 340,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "b0000000000000c2",
+        "type": "comment",
+        "z": "a1b2c3d4e5f60001",
+        "name": "2) Línea base: aprender lo normal (todos los días)",
+        "info": "",
+        "x": 230,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "b000000000000009",
+        "type": "inject",
+        "z": "a1b2c3d4e5f60001",
+        "name": "cada 24 h",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "86400",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "15",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 130,
+        "y": 300,
+        "wires": [
+            [
+                "b00000000000000a"
+            ]
+        ]
+    },
+    {
+        "id": "b00000000000000a",
+        "type": "function",
+        "z": "a1b2c3d4e5f60001",
+        "name": "Consulta 7 días",
+        "func": "// Línea base con el historial: lecturas SANAS de los últimos 7 días\nconst FUENTE = \"pzem\";  // \"pzem\" en el equipo real; \"sim\" para probar con el slider\nconst P_MIN = 300;      // compresor en marcha\n\nconst filtro = `\n  |> filter(fn: (r) => r._measurement == \"aire\" and r._field == \"p\")\n  |> filter(fn: (r) => r.fuente == \"${FUENTE}\" and r.estado == \"Normal\" and r.alerta == \"0\")\n  |> filter(fn: (r) => r._value > ${P_MIN}.0)\n  |> group(columns: [\"_field\"])`;\n\nmsg.query = `\nsanos = from(bucket: \"gridsense\") |> range(start: -7d) ${filtro}\nult = from(bucket: \"gridsense\") |> range(start: -24h) ${filtro}\nunion(tables: [\n  sanos |> mean() |> set(key: \"stat\", value: \"m\"),\n  sanos |> stddev() |> set(key: \"stat\", value: \"s\"),\n  sanos |> count() |> toFloat() |> set(key: \"stat\", value: \"n\"),\n  ult |> mean() |> set(key: \"stat\", value: \"m24\")\n])`;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 320,
+        "y": 300,
+        "wires": [
+            [
+                "b00000000000000b"
+            ]
+        ]
+    },
+    {
+        "id": "b00000000000000b",
+        "type": "influxdb in",
+        "z": "a1b2c3d4e5f60001",
+        "influxdb": "a1b2c3d4e5f60003",
+        "name": "leer historial",
+        "query": "",
+        "rawOutput": false,
+        "precision": "",
+        "retentionPolicy": "",
+        "org": "gridsense",
+        "x": 510,
+        "y": 300,
+        "wires": [
+            [
+                "b00000000000000c"
+            ]
+        ]
+    },
+    {
+        "id": "b00000000000000c",
+        "type": "function",
+        "z": "a1b2c3d4e5f60001",
+        "name": "Calcular μ y σ",
+        "func": "// Arma la línea base { var: [media, desvío] } y busca tendencias lentas\nconst b = {};\nfor (const r of msg.payload) {\n  b[r._field] = b[r._field] || {};\n  b[r._field][r.stat] = r._value;\n}\nconst minimo = { p: 300, fp: 300, pico: 5, ton: 5 };   // datos mínimos para confiar\nconst base = {};\nfor (const k of [\"p\", \"fp\", \"pico\", \"ton\"]) {\n  const x = b[k];\n  if (x && x.n >= minimo[k] && x.m != null && x.s != null) {\n    base[k] = [Number(x.m.toFixed(3)), Number(x.s.toFixed(3))];\n  }\n}\nif (Object.keys(base).length === 0) {\n  node.warn(\"Todavía no hay historial suficiente para la línea base\");\n  return null;\n}\nlet alerta = null;\nif (b.p && b.p.m24 && base.p) {\n  const cambio = (b.p.m24 - base.p[0]) / base.p[0];\n  node.status({ text: \"tendencia 24 h: \" + (cambio * 100).toFixed(1) + \" %\" });\n  if (Math.abs(cambio) > 0.08) {\n    alerta = { payload: { var: \"tendencia\", valor: b.p.m24, normal: base.p[0], z: null,\n      msg: (cambio > 0 ? \"El consumo viene subiendo: \" : \"El consumo viene bajando: \") +\n           (cambio * 100).toFixed(1) + \" % en 24 h. Programar mantenimiento.\" } };\n  }\n}\nreturn [{ payload: base }, alerta];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 700,
+        "y": 300,
+        "wires": [
+            [
+                "b00000000000000d",
+                "b00000000000000e"
+            ],
+            [
+                "b00000000000000f"
+            ]
+        ]
+    },
+    {
+        "id": "b00000000000000d",
+        "type": "mqtt out",
+        "z": "a1b2c3d4e5f60001",
+        "name": "línea base al ESP32",
+        "topic": "gridsense/aire/linea_base",
+        "qos": "1",
+        "retain": "true",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "a1b2c3d4e5f60002",
+        "x": 940,
+        "y": 280,
+        "wires": []
+    },
+    {
+        "id": "b00000000000000e",
+        "type": "debug",
+        "z": "a1b2c3d4e5f60001",
+        "name": "ver línea base",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 920,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "b00000000000000f",
+        "type": "mqtt out",
+        "z": "a1b2c3d4e5f60001",
+        "name": "alerta de tendencia",
+        "topic": "gridsense/aire/alerta",
+        "qos": "1",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "a1b2c3d4e5f60002",
+        "x": 930,
+        "y": 360,
+        "wires": []
+    },
+    {
+        "id": "b0000000000000c3",
+        "type": "comment",
+        "z": "a1b2c3d4e5f60001",
+        "name": "3) API para el dashboard HTML",
+        "info": "",
+        "x": 170,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "b000000000000010",
+        "type": "http in",
+        "z": "a1b2c3d4e5f60001",
+        "name": "",
+        "url": "/api/historial",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 460,
+        "wires": [
+            [
+                "b000000000000011"
+            ]
+        ]
+    },
+    {
+        "id": "b000000000000011",
+        "type": "function",
+        "z": "a1b2c3d4e5f60001",
+        "name": "Consulta historial",
+        "func": "// Historial de potencia para el dashboard (promedio por minuto)\nconst horas = Number(msg.req.query.horas) || 6;\nmsg.query = `\nfrom(bucket: \"gridsense\")\n  |> range(start: -${horas}h)\n  |> filter(fn: (r) => r._measurement == \"aire\" and r._field == \"p\")\n  |> group(columns: [\"_field\"])\n  |> aggregateWindow(every: 1m, fn: mean, createEmpty: false)`;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 360,
+        "y": 460,
+        "wires": [
+            [
+                "b000000000000012"
+            ]
+        ]
+    },
+    {
+        "id": "b000000000000012",
+        "type": "influxdb in",
+        "z": "a1b2c3d4e5f60001",
+        "influxdb": "a1b2c3d4e5f60003",
+        "name": "leer potencia",
+        "query": "",
+        "rawOutput": false,
+        "precision": "",
+        "retentionPolicy": "",
+        "org": "gridsense",
+        "x": 560,
+        "y": 460,
+        "wires": [
+            [
+                "b000000000000013"
+            ]
+        ]
+    },
+    {
+        "id": "b000000000000013",
+        "type": "function",
+        "z": "a1b2c3d4e5f60001",
+        "name": "Formatear",
+        "func": "// Respuesta para el navegador\nmsg.payload = msg.payload.map(r => ({ t: r._time, p: Math.round(r._value) }));\nmsg.headers = { \"Access-Control-Allow-Origin\": \"*\" };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 740,
+        "y": 460,
+        "wires": [
+            [
+                "b000000000000014"
+            ]
+        ]
+    },
+    {
+        "id": "b000000000000014",
+        "type": "http response",
+        "z": "a1b2c3d4e5f60001",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 900,
+        "y": 460,
+        "wires": []
+    },
+    {
+        "id": "f8f3fd6cb8626754",
+        "type": "debug",
+        "z": "a1b2c3d4e5f60001",
+        "name": "debug 1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 560,
+        "y": 20,
+        "wires": []
+    },
+    {
+        "id": "c0000000000000c4",
+        "type": "comment",
+        "z": "a1b2c3d4e5f60001",
+        "name": "4) Dashboard servido por Node-RED: http://IP:1880/gridsense",
+        "info": "",
+        "x": 260,
+        "y": 580,
+        "wires": []
+    },
+    {
+        "id": "c000000000000015",
+        "type": "http in",
+        "z": "a1b2c3d4e5f60001",
+        "name": "",
+        "url": "/gridsense",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 620,
+        "wires": [
+            [
+                "c000000000000016"
+            ]
+        ]
+    },
+    {
+        "id": "c000000000000016",
+        "type": "file in",
+        "z": "a1b2c3d4e5f60001",
+        "name": "leer index.html",
+        "filename": "C:\\GridSense\\index.html",
+        "filenameType": "str",
+        "format": "utf8",
+        "chunk": false,
+        "sendError": false,
+        "encoding": "utf8",
+        "allProps": false,
+        "x": 350,
+        "y": 620,
+        "wires": [
+            [
+                "c000000000000017"
+            ]
+        ]
+    },
+    {
+        "id": "c000000000000017",
+        "type": "change",
+        "z": "a1b2c3d4e5f60001",
+        "name": "tipo HTML",
+        "rules": [
+            {
+                "t": "set",
+                "p": "headers",
+                "pt": "msg",
+                "to": "{\"Content-Type\":\"text/html; charset=utf-8\"}",
+                "tot": "json"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 530,
+        "y": 620,
+        "wires": [
+            [
+                "c000000000000018"
+            ]
+        ]
+    },
+    {
+        "id": "c000000000000018",
+        "type": "http response",
+        "z": "a1b2c3d4e5f60001",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 690,
+        "y": 620,
+        "wires": []
+    },
+    {
+        "id": "c0000000000000c5",
+        "type": "comment",
+        "z": "a1b2c3d4e5f60001",
+        "name": "5) Librerías locales (dashboard sin internet): /gridsense-lib/…",
+        "info": "",
+        "x": 260,
+        "y": 700,
+        "wires": []
+    },
+    {
+        "id": "c000000000000019",
+        "type": "http in",
+        "z": "a1b2c3d4e5f60001",
+        "name": "",
+        "url": "/gridsense-lib/:archivo",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 160,
+        "y": 740,
+        "wires": [
+            [
+                "c00000000000001a"
+            ]
+        ]
+    },
+    {
+        "id": "c00000000000001a",
+        "type": "function",
+        "z": "a1b2c3d4e5f60001",
+        "name": "elegir archivo",
+        "func": "// Solo entrega las dos librerías del dashboard\nconst permitidos = [\"mqtt.min.js\", \"chart.umd.js\"];\nconst a = msg.req.params.archivo;\nif (!permitidos.includes(a)) {\n  msg.statusCode = 404;\n  msg.payload = \"No encontrado\";\n  return [null, msg];\n}\nmsg.filename = \"C:\\\\GridSense\\\\gridsense-lib\\\\\" + a;\nmsg.headers = { \"Content-Type\": \"application/javascript; charset=utf-8\" };\nreturn [msg, null];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 740,
+        "wires": [
+            [
+                "c00000000000001b"
+            ],
+            [
+                "c00000000000001c"
+            ]
+        ]
+    },
+    {
+        "id": "c00000000000001b",
+        "type": "file in",
+        "z": "a1b2c3d4e5f60001",
+        "name": "leer librería",
+        "filename": "filename",
+        "filenameType": "msg",
+        "format": "utf8",
+        "chunk": false,
+        "sendError": false,
+        "encoding": "utf8",
+        "allProps": false,
+        "x": 570,
+        "y": 720,
+        "wires": [
+            [
+                "c00000000000001c"
+            ]
+        ]
+    },
+    {
+        "id": "c00000000000001c",
+        "type": "http response",
+        "z": "a1b2c3d4e5f60001",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 750,
+        "y": 740,
+        "wires": []
+    },
+    {
+        "id": "a1b2c3d4e5f60002",
+        "type": "mqtt-broker",
+        "name": "Mosquitto local",
+        "broker": "localhost",
+        "port": "1883",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "closeTopic": "",
+        "willTopic": ""
+    },
+    {
+        "id": "a1b2c3d4e5f60003",
+        "type": "influxdb",
+        "hostname": "127.0.0.1",
+        "port": "8086",
+        "protocol": "http",
+        "database": "",
+        "name": "InfluxDB local",
+        "usetls": false,
+        "tls": "",
+        "influxdbVersion": "2.0",
+        "url": "http://localhost:8086",
+        "timeout": "10",
+        "rejectUnauthorized": true
+    },
+    {
+        "id": "4249be1d0d23427f",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-influxdb": "0.7.0"
+        }
+    }
+]
